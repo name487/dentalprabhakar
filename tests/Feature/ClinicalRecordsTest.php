@@ -99,4 +99,21 @@ class ClinicalRecordsTest extends TestCase
 
         $this->get('/')->assertSee('Walk In')->assertSee('₹500 collected');
     }
+
+    public function test_prescription_and_bill_download_as_pdfs(): void
+    {
+        $visit = $this->recordVisit(Patient::factory()->create());
+
+        foreach (['prescription', 'bill'] as $document) {
+            $response = $this->get("/visits/{$visit->id}/{$document}/download")->assertOk()->assertHeader('content-type', 'application/pdf');
+
+            $response->assertDownload(ucfirst($document).'_'.$visit->patient->code.'_'.today()->toDateString().'_'.$visit->billNumber().'.pdf');
+            $this->assertStringStartsWith('%PDF-', $response->getContent());
+        }
+
+        $this->get("/visits/{$visit->id}/other/download")->assertNotFound();
+
+        auth()->logout();
+        $this->get("/visits/{$visit->id}/bill/download")->assertRedirect('/login');
+    }
 }

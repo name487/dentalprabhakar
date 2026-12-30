@@ -8,11 +8,11 @@
       <dt>Follow-up</dt><dd>@if ($visit->followUp){{ $visit->followUp->starts_at->format('j M Y, g:i A') }} · {{ $visit->followUp->treatment }}@else Not needed @endif</dd></dl>
     <div class="row"><a class="btn primary" href="{{ route('visits.create') }}">Start next patient</a>
       <a class="btn" href="{{ route('patients.show', $patient) }}">Open patient file</a>
-      <a class="btn" href="{{ route('visits.prescription', $visit) }}">Print prescription</a>
-      <a class="btn" href="{{ route('visits.bill', $visit) }}">Print bill</a>
+      <a class="btn" href="{{ route('visits.download', [$visit, 'prescription']) }}">Download prescription</a>
+      <a class="btn" href="{{ route('visits.download', [$visit, 'bill']) }}">Download bill</a>
       @if ($visit->followUp)<a class="btn" href="{{ route('calendar', ['date' => $visit->followUp->starts_at->toDateString()]) }}">Open in calendar</a>@endif</div></section>
 @else
-  <section class="panel stack"><div class="row between"><h2>Follow-up needed?</h2><div class="row"><a class="btn sm" href="{{ route('visits.prescription', $visit) }}">Print prescription</a><a class="btn sm" href="{{ route('visits.bill', $visit) }}">Print bill</a></div></div>
+  <section class="panel stack"><div class="row between"><h2>Follow-up needed?</h2><div class="row"><a class="btn sm" href="{{ route('visits.download', [$visit, 'prescription']) }}">Download prescription</a><a class="btn sm" href="{{ route('visits.download', [$visit, 'bill']) }}">Download bill</a></div></div>
     <form class="stack" method="post" action="{{ route('visits.follow-up.store', $visit) }}">@csrf
       <div class="fgrid"><x-field label="Follow-up date" name="date" id="follow-up-date" type="date" min="{{ today()->toDateString() }}" :value="today()->addDays(config('clinic.follow_up_days'))->toDateString()" required />
         <x-field label="Time" name="time" type="time" :value="config('clinic.follow_up_time')" required /></div>

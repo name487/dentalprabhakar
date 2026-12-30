@@ -1,4 +1,4 @@
-<x-paper title="Prescription" :$visit>
+<x-paper title="Prescription" :$visit :for-pdf="$forPdf ?? false">
   @if ($visit->patient->knownAllergies())<div class="pm" style="color:#B0281F"><b>Allergies: {{ implode(', ', $visit->patient->knownAllergies()) }}</b></div>@endif
   @foreach (['Complaint' => $visit->complaint, 'Teeth' => implode(', ', $visit->teeth ?? []), 'Diagnosis' => $visit->diagnosis, 'Treatment done' => $visit->treatment_done, 'Plan' => $visit->plan] as $label => $text)
     @if ($text)<div class="pre"><b>{{ $label }}:</b> {{ $text }}</div>@endif

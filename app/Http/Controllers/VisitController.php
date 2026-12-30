@@ -8,8 +8,10 @@ use App\Models\Medicine;
 use App\Models\Patient;
 use App\Models\Treatment;
 use App\Models\Visit;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -100,11 +102,29 @@ class VisitController extends Controller
 
     public function prescription(Visit $visit): View
     {
-        return view('visits.prescription', ['visit' => $visit->load('patient', 'prescriptionItems', 'followUp')]);
+        return $this->document($visit, 'prescription');
     }
 
     public function bill(Visit $visit): View
     {
-        return view('visits.bill', ['visit' => $visit->load('patient', 'items', 'payments')]);
+        return $this->document($visit, 'bill');
+    }
+
+    public function download(Visit $visit, string $document): Response
+    {
+        $filename = ucfirst($document).'_'.$visit->patient->code.'_'.$visit->visited_on->toDateString().'_'.$visit->billNumber().'.pdf';
+
+        return Pdf::loadHTML($this->document($visit, $document, forPdf: true)->render())
+            ->setPaper('a4')
+            ->setOption('isFontSubsettingEnabled', true)
+            ->download($filename);
+    }
+
+    private function document(Visit $visit, string $document, bool $forPdf = false): View
+    {
+        return view("visits.{$document}", [
+            'visit' => $visit->load('patient', 'items', 'payments', 'prescriptionItems', 'followUp'),
+            'forPdf' => $forPdf,
+        ]);
     }
 }

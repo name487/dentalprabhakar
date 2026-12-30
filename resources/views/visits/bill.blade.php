@@ -1,4 +1,4 @@
-<x-paper title="Bill" :$visit>
+<x-paper title="Bill" :$visit :for-pdf="$forPdf ?? false">
   <div class="tbl-wrap"><table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>
     @foreach ($visit->items as $item)
       <tr><td>{{ $item->description }}</td><td>{{ $item->qty }}</td><td>@inr($item->rate)</td><td>@inr($item->qty * $item->rate)</td></tr>

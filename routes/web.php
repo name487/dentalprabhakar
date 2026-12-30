@@ -28,6 +28,8 @@ Route::middleware('auth')->group(function (): void {
     Route::resource('visits', VisitController::class)->only(['create', 'store']);
     Route::get('visits/{visit}/prescription', [VisitController::class, 'prescription'])->name('visits.prescription');
     Route::get('visits/{visit}/bill', [VisitController::class, 'bill'])->name('visits.bill');
+    Route::get('visits/{visit}/{document}/download', [VisitController::class, 'download'])
+        ->whereIn('document', ['prescription', 'bill'])->name('visits.download');
     Route::get('visits/{visit}/follow-up', [FollowUpController::class, 'create'])->name('visits.follow-up');
     Route::post('visits/{visit}/follow-up', [FollowUpController::class, 'store'])->name('visits.follow-up.store');
     Route::post('visits/{visit}/payments', [PaymentController::class, 'store'])->name('visits.payments.store');

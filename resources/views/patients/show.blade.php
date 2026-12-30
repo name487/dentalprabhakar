@@ -44,8 +44,10 @@
       <div><span class="muted">Bill:</span> @inr($visit->total) · paid @inr($visit->paid())@if ($mode) ({{ $mode }})@endif
         @if ($visit->due() > 0) <span class="tag warn">Due @inr($visit->due())</span>@endif</div>
       <div><span class="muted">Follow-up:</span> @if ($visit->followUp){{ $visit->followUp->starts_at->format('j M Y, g:i A') }} · {{ $visit->followUp->treatment }}@else<a href="{{ route('visits.follow-up', $visit) }}">Book follow-up</a>@endif</div>
-      <div class="row"><a class="btn sm" href="{{ route('visits.prescription', $visit) }}">Print prescription</a>
-        <a class="btn sm" href="{{ route('visits.bill', $visit) }}">Print bill</a></div>
+      <div class="row"><a class="btn sm" href="{{ route('visits.prescription', $visit) }}">View prescription</a>
+        <a class="btn sm" href="{{ route('visits.download', [$visit, 'prescription']) }}">Download prescription</a>
+        <a class="btn sm" href="{{ route('visits.bill', $visit) }}">View bill</a>
+        <a class="btn sm" href="{{ route('visits.download', [$visit, 'bill']) }}">Download bill</a></div>
       @if ($visit->due() > 0)
         <form class="row" method="post" action="{{ route('visits.payments.store', $visit) }}">@csrf
           <input style="width:120px" type="number" name="amount" aria-label="Payment amount in rupees" min="1" max="{{ $visit->due() }}" value="{{ $visit->due() }}" required>
