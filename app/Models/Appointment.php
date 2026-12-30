@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['patient_id', 'starts_at', 'treatment', 'reason', 'status'])]
+#[Fillable(['patient_id', 'starts_at', 'treatment', 'reason', 'status', 'type', 'visit_id'])]
 class Appointment extends Model
 {
     public const SCHEDULED = 'Scheduled';
@@ -15,11 +15,15 @@ class Appointment extends Model
 
     public const CANCELLED = 'Cancelled';
 
+    public const BOOKING = 'booking';
+
+    public const FOLLOW_UP = 'followup';
+
     /** Values double as CSS class suffixes in styles.css. */
     public const STATUSES = [self::SCHEDULED, self::COMPLETED, self::CANCELLED, 'No_show'];
 
     /** @var array<string, mixed> */
-    protected $attributes = ['status' => self::SCHEDULED];
+    protected $attributes = ['status' => self::SCHEDULED, 'type' => self::BOOKING];
 
     /**
      * @return array<string, string>
@@ -33,6 +37,11 @@ class Appointment extends Model
     public function patient(): BelongsTo
     {
         return $this->belongsTo(Patient::class)->withTrashed();
+    }
+
+    public function isFollowUp(): bool
+    {
+        return $this->type === self::FOLLOW_UP;
     }
 
     public function statusLabel(): string

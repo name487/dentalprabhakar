@@ -80,7 +80,8 @@ class ClinicTest extends TestCase
         $urls = [
             '/', '/patients', '/patients/create', '/patients/2', '/patients/2/edit', '/calendar', '/calendar?view=day', '/calendar?view=month',
             '/appointments/create?patient=1', '/appointments/1/edit', '/visits/create', '/visits/create?appointment=1', '/visits/1/bill',
-            '/visits/1/prescription', '/catalog', '/catalog/medicines/create', '/catalog/medicines/1/edit', '/catalog/treatments/1/edit',
+            '/visits/1/prescription', '/visits/1/follow-up', '/visits/1/follow-up?done=1', '/visits/create?q=sample', '/visits/create?patient=2',
+            '/patients/create?visit=1', '/calendar?filter=follow', '/calendar?view=day&filter=repeat', '/catalog', '/catalog/treatments', '/catalog/medicines/create', '/catalog/medicines/1/edit', '/catalog/treatments/1/edit',
         ];
 
         foreach ($urls as $url) {
@@ -105,9 +106,9 @@ class ClinicTest extends TestCase
 
         $this->travel(2)->years();
         $this->assertSame(32, $patient->fresh()->current_age);
-        $this->put("/patients/{$patient->id}", [...$data, 'age' => 32, 'allergies' => 'Penicillin'])->assertRedirect();
+        $this->put("/patients/{$patient->id}", [...$data, 'age' => 32, 'allergies' => ['Penicillin']])->assertRedirect();
         $this->assertSame(32, $patient->fresh()->current_age);
-        $this->assertSame('Penicillin', $patient->fresh()->allergies);
+        $this->assertSame(['Penicillin'], $patient->fresh()->allergies);
     }
 
     public function test_deleting_a_patient_keeps_records_and_cancels_appointments(): void
@@ -148,24 +149,29 @@ class ClinicTest extends TestCase
         $user = $this->signIn();
         $patient = Patient::factory()->create();
         $appointment = $patient->appointments()->create(['starts_at' => now(), 'treatment' => 'Scaling']);
-        $followUpDate = today()->addWeek()->toDateString();
 
         $this->post('/visits', $this->visitData($patient, [
             'appointment_id' => $appointment->id,
             'teeth' => ['31', '41'],
-            'medicines' => [['medicine' => 'Ibuprofen 400mg', 'dose' => '1 tab', 'frequency' => '1-0-1', 'duration' => '3 days']],
-            'follow_up_date' => $followUpDate,
-            'follow_up_time' => '10:30',
-        ]))->assertSessionHasNoErrors()->assertRedirect("/patients/{$patient->id}");
+            'medicines' => [['medicine' => 'Ibuprofen 400mg', 'dose' => '1 tab', 'frequency' => '1-0-1', 'duration' => '3 days', 'timing' => 'After food']],
+            'vitals' => ['bp' => '130/85', 'pulse' => ''],
+            'findings' => 'Swollen gums',
+            'plan' => 'Review in a week',
+            'instructions' => ['Use a soft brush on the treated area'],
+        ]))->assertSessionHasNoErrors()->assertRedirect('/visits/1/follow-up');
 
         $visit = Visit::sole();
+        $this->assertSame(['bp' => '130/85'], $visit->vitals);
+        $this->assertSame(['bp' => '130/85'], $patient->fresh()->vitals);
+        $this->assertSame('After food', $visit->prescriptionItems->sole()->timing);
+        $this->get("/visits/{$visit->id}/prescription")->assertSee('Review in a week')->assertSee('Use a soft brush on the treated area');
+        $this->get("/patients/{$patient->id}")->assertSee('Swollen gums')->assertSee('BP 130/85');
         $this->assertSame([1500, 100, 1400, 1400, 0], [$visit->subtotal, $visit->discount, $visit->total, $visit->paid(), $visit->due()]);
         $this->assertSame([31, 41], $visit->teeth);
         $this->assertSame($user->id, $visit->user_id);
         $this->assertCount(2, $visit->items);
         $this->assertSame('Ibuprofen 400mg', $visit->prescriptionItems->sole()->medicine);
         $this->assertSame(Appointment::COMPLETED, $appointment->fresh()->status);
-        $this->assertSame($followUpDate.' 10:30:00', Appointment::where('treatment', 'Follow-up')->sole()->starts_at->toDateTimeString());
         $this->get('/')->assertSee('₹1,400');
     }
 
@@ -207,7 +213,7 @@ class ClinicTest extends TestCase
             'items not a list' => [['items' => ['x']], 'items.0.description'],
             'unknown tooth' => [['teeth' => [99]], 'teeth.0'],
             'no diagnosis' => [['diagnosis' => ''], 'diagnosis'],
-            'half a follow-up' => [['follow_up_time' => '10:30'], 'follow_up_date'],
+            'malformed blood pressure' => [['vitals' => ['bp' => 'high']], 'vitals.bp'],
         ];
     }
 
@@ -241,15 +247,20 @@ class ClinicTest extends TestCase
     {
         $this->signIn();
 
-        $this->post('/catalog/treatments', ['name' => 'Filling', 'price' => 120000])->assertRedirect('/catalog');
-        $this->post('/catalog/treatments', ['name' => 'Filling', 'price' => 1])->assertSessionHasErrors('name');
-        $this->get('/catalog')->assertSee('₹1,20,000');
+        $this->post('/catalog/treatments', ['name' => 'Filling', 'price' => 120000, 'is_active' => 1])->assertRedirect('/catalog/treatments');
+        $this->post('/catalog/treatments', ['name' => 'Filling', 'price' => 1, 'is_active' => 1])->assertSessionHasErrors('name');
+        $this->get('/catalog/treatments')->assertSee('₹1,20,000');
 
         $treatment = Treatment::sole();
-        $this->put("/catalog/treatments/{$treatment->id}", ['name' => 'Filling', 'price' => 900])->assertSessionHasNoErrors();
+        $this->put("/catalog/treatments/{$treatment->id}", ['name' => 'Filling', 'price' => 900, 'is_active' => 1])->assertSessionHasNoErrors();
         $this->assertSame(900, $treatment->fresh()->price);
 
-        $this->delete("/catalog/treatments/{$treatment->id}")->assertRedirect('/catalog');
+        $this->get('/appointments/create')->assertSee('value="Filling"', false);
+        $this->patch("/catalog/treatments/{$treatment->id}/toggle")->assertRedirect();
+        $this->assertFalse($treatment->fresh()->is_active);
+        $this->get('/appointments/create')->assertDontSee('value="Filling"', false);
+
+        $this->delete("/catalog/treatments/{$treatment->id}")->assertRedirect('/catalog/treatments');
         $this->assertModelMissing($treatment);
         $this->get('/catalog/users/create')->assertNotFound();
     }

@@ -1,9 +1,8 @@
 <x-paper title="Bill" :$visit>
-  <div class="pm">Bill no. {{ $visit->id }}</div>
-  <table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>
+  <div class="tbl-wrap"><table><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr>
     @foreach ($visit->items as $item)
       <tr><td>{{ $item->description }}</td><td>{{ $item->qty }}</td><td>@inr($item->rate)</td><td>@inr($item->qty * $item->rate)</td></tr>
-    @endforeach</table>
+    @endforeach</table></div>
   <div class="totals" style="max-width:260px;margin-top:12px"><div><span>Subtotal</span><span>@inr($visit->subtotal)</span></div>
     @if ($visit->discount > 0)<div><span>Discount</span><span>−@inr($visit->discount)</span></div>@endif
     <div class="grand"><span>Total</span><span>@inr($visit->total)</span></div>

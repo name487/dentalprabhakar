@@ -11,12 +11,11 @@ use Illuminate\View\View;
 
 class CatalogController extends Controller
 {
-    public function index(): View
+    public function index(string $type = 'medicines'): View
     {
-        return view('catalog.index', [
-            'medicines' => Medicine::orderBy('name')->get(),
-            'treatments' => Treatment::orderBy('name')->get(),
-        ]);
+        $query = $type === 'medicines' ? Medicine::orderBy('name') : Treatment::inOrder();
+
+        return view('catalog.index', ['type' => $type, 'items' => $query->paginate(20)]);
     }
 
     public function create(string $type): View
@@ -29,7 +28,7 @@ class CatalogController extends Controller
         $item = $this->newItem($type);
         $item->fill($this->validated($request, $item))->save();
 
-        return redirect()->route('catalog.index')->with('status', $item->name.' added.');
+        return redirect()->route('catalog.index', $type)->with('status', $item->name.' added.');
     }
 
     public function edit(string $type, int $id): View
@@ -42,7 +41,14 @@ class CatalogController extends Controller
         $item = $this->newItem($type)->newQuery()->findOrFail($id);
         $item->update($this->validated($request, $item));
 
-        return redirect()->route('catalog.index')->with('status', $item->name.' updated.');
+        return redirect()->route('catalog.index', $type)->with('status', $item->name.' updated.');
+    }
+
+    public function toggle(Treatment $treatment): RedirectResponse
+    {
+        $treatment->update(['is_active' => ! $treatment->is_active]);
+
+        return back()->with('status', $treatment->name.($treatment->is_active ? ' activated.' : ' deactivated.'));
     }
 
     public function destroy(string $type, int $id): RedirectResponse
@@ -50,7 +56,7 @@ class CatalogController extends Controller
         $item = $this->newItem($type)->newQuery()->findOrFail($id);
         $item->delete();
 
-        return redirect()->route('catalog.index')->with('status', $item->name.' deleted.');
+        return redirect()->route('catalog.index', $type)->with('status', $item->name.' deleted.');
     }
 
     private function newItem(string $type): Medicine|Treatment
@@ -66,12 +72,18 @@ class CatalogController extends Controller
         $name = ['required', 'string', 'max:255', Rule::unique($item->getTable())->ignore($item)];
 
         return $request->validate($item instanceof Treatment
-            ? ['name' => $name, 'price' => ['required', 'integer', 'between:0,1000000']]
+            ? [
+                'name' => $name,
+                'price' => ['nullable', 'integer', 'between:0,1000000'],
+                'sort_order' => ['nullable', 'integer', 'between:0,9999'],
+                'is_active' => ['required', 'boolean'],
+            ]
             : [
                 'name' => $name,
                 'dose' => ['nullable', 'string', 'max:255'],
                 'frequency' => ['nullable', 'string', 'max:255'],
                 'duration' => ['nullable', 'string', 'max:255'],
+                'timing' => ['nullable', 'string', 'max:255'],
             ]);
     }
 }

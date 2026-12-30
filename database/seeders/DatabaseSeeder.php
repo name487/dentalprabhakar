@@ -35,10 +35,10 @@ class DatabaseSeeder extends Seeder
         $user = User::factory()->create(['name' => 'Test User', 'email' => 'test@example.com']);
 
         $one = Patient::factory()->create([
-            'name' => 'Sample Patient One', 'age' => 34, 'gender' => 'Female', 'mobile' => '90000 00001', 'allergies' => 'Penicillin',
+            'name' => 'Sample Patient One', 'age' => 34, 'gender' => 'Female', 'mobile' => '90000 00001', 'allergies' => ['Penicillin'],
         ]);
         $two = Patient::factory()->create([
-            'name' => 'Sample Patient Two', 'age' => 52, 'gender' => 'Male', 'mobile' => '90000 00002', 'conditions' => 'Diabetes, Hypertension',
+            'name' => 'Sample Patient Two', 'age' => 52, 'gender' => 'Male', 'mobile' => '90000 00002', 'conditions' => ['Diabetes', 'Hypertension'],
         ]);
 
         $one->appointments()->create(['starts_at' => today()->setTime(11, 0), 'treatment' => 'Root Canal', 'reason' => 'Tooth pain']);

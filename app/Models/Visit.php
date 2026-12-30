@@ -6,8 +6,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
-#[Fillable(['patient_id', 'user_id', 'visited_on', 'complaint', 'teeth', 'diagnosis', 'treatment_done', 'precautions', 'subtotal', 'discount', 'total'])]
+#[Fillable(['patient_id', 'user_id', 'visited_on', 'visit_time', 'vitals', 'complaint', 'findings', 'teeth', 'diagnosis', 'treatment_done', 'plan', 'instructions', 'precautions', 'subtotal', 'discount', 'total'])]
 class Visit extends Model
 {
     /** FDI tooth numbers, in the order the chart shows them. */
@@ -23,6 +25,8 @@ class Visit extends Model
         return [
             'visited_on' => 'date',
             'teeth' => 'array',
+            'vitals' => 'array',
+            'instructions' => 'array',
             'subtotal' => 'integer',
             'discount' => 'integer',
             'total' => 'integer',
@@ -51,6 +55,22 @@ class Visit extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /** @return HasOne<Appointment, $this> */
+    public function followUp(): HasOne
+    {
+        return $this->hasOne(Appointment::class)->where('type', Appointment::FOLLOW_UP);
+    }
+
+    public function billNumber(): string
+    {
+        return 'BILL-'.str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
+    }
+
+    public function timeLabel(): string
+    {
+        return $this->visit_time === null ? '—' : Carbon::parse($this->visit_time)->format('g:i A');
     }
 
     public function paid(): int

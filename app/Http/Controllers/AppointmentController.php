@@ -8,6 +8,7 @@ use App\Models\Treatment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -15,51 +16,77 @@ class AppointmentController extends Controller
 {
     public function calendar(Request $request): View
     {
-        $request->validate(['date' => ['nullable', 'date_format:Y-m-d'], 'view' => ['nullable', 'in:day,week,month']]);
+        $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'view' => ['nullable', 'in:day,week,month'],
+            'filter' => ['nullable', 'in:all,follow,repeat'],
+        ]);
 
         $view = $request->input('view') ?? 'week';
+        $filter = $request->input('filter') ?? 'all';
         $date = Carbon::parse($request->input('date') ?? 'today')->startOfDay();
 
-        [$start, $end, $heading, $previous, $next] = match ($view) {
-            'day' => [$date, $date, $date->format('j M Y'), $date->copy()->subDay(), $date->copy()->addDay()],
+        [$start, $end, $previous, $next] = match ($view) {
+            'day' => [$date, $date, $date->copy()->subDay(), $date->copy()->addDay()],
             'week' => [
                 $date->copy()->startOfWeek(Carbon::MONDAY), $date->copy()->endOfWeek(Carbon::SUNDAY),
-                $date->copy()->startOfWeek(Carbon::MONDAY)->format('j M Y').' – '.$date->copy()->endOfWeek(Carbon::SUNDAY)->format('j M Y'),
                 $date->copy()->subWeek(), $date->copy()->addWeek(),
             ],
             'month' => [
-                $date->copy()->startOfMonth()->startOfWeek(Carbon::MONDAY), $date->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY),
-                $date->format('F Y'), $date->copy()->subMonthNoOverflow(), $date->copy()->addMonthNoOverflow(),
+                $date->copy()->startOfMonth(), $date->copy()->endOfMonth(),
+                $date->copy()->subMonthNoOverflow(), $date->copy()->addMonthNoOverflow(),
             ],
         };
 
+        $heading = match ($view) {
+            'day' => $date->format('l, j F Y'),
+            'week' => $start->format('j M Y').' – '.$end->format('j M Y'),
+            'month' => $date->format('F Y'),
+        };
+
+        $firstDay = $view === 'month' ? $start->copy()->startOfWeek(Carbon::MONDAY) : $start->copy();
+        $lastDay = $view === 'month' ? $end->copy()->endOfWeek(Carbon::SUNDAY) : $end->copy();
         $days = [];
 
-        for ($day = $start->copy()->startOfDay(); $day->lte($end); $day->addDay()) {
+        for ($day = $firstDay->copy()->startOfDay(); $day->lte($lastDay); $day->addDay()) {
             $days[] = $day->copy();
         }
 
+        $appointments = Appointment::with(['patient' => fn ($query) => $query->withExists('visits')])
+            ->where('starts_at', '>=', $firstDay->copy()->startOfDay())
+            ->where('starts_at', '<', $lastDay->copy()->startOfDay()->addDay())
+            ->orderBy('starts_at')->get();
+
+        $inPeriod = $appointments->filter(fn (Appointment $appointment): bool => $appointment->starts_at->between($start->copy()->startOfDay(), $end->copy()->endOfDay()));
+
         return view('appointments.calendar', [
             'view' => $view,
+            'filter' => $filter,
             'date' => $date,
             'heading' => $heading,
             'previous' => $previous,
             'next' => $next,
             'days' => $days,
-            'appointmentsByDay' => Appointment::with('patient')
-                ->where('starts_at', '>=', $start->copy()->startOfDay())
-                ->where('starts_at', '<', $end->copy()->startOfDay()->addDay())
-                ->orderBy('starts_at')->get()
-                ->groupBy(fn (Appointment $appointment): string => $appointment->starts_at->toDateString()),
+            'appointmentsByDay' => $this->byDay($appointments->filter(fn (Appointment $appointment): bool => match ($filter) {
+                'follow' => $appointment->isFollowUp(),
+                'repeat' => (bool) $appointment->patient->visits_exists,
+                default => true,
+            })),
+            'loadByDay' => $this->loadByDay($appointments),
+            'busiestDay' => $this->loadByDay($inPeriod)->sortDesc()->take(1),
+            'statusCounts' => $inPeriod->countBy('status'),
         ]);
     }
 
     public function create(Request $request): View
     {
+        $request->validate(['date' => ['nullable', 'date_format:Y-m-d']]);
+
         return view('appointments.create', [
             'patients' => Patient::orderBy('name')->get(['id', 'name']),
-            'treatments' => Treatment::orderBy('name')->pluck('name'),
+            'treatments' => Treatment::where('is_active', true)->inOrder()->get(),
             'selectedPatientId' => $request->integer('patient'),
+            'date' => max($request->input('date') ?? '', today()->toDateString()),
         ]);
     }
 
@@ -74,7 +101,7 @@ class AppointmentController extends Controller
         Appointment::create([
             'patient_id' => $data['patient_id'],
             'starts_at' => $data['date'].' '.$data['time'],
-            'treatment' => $data['treatment'],
+            'treatment' => Treatment::pickedName($data),
             'reason' => $data['reason'] ?? null,
         ]);
 
@@ -85,7 +112,7 @@ class AppointmentController extends Controller
     {
         return view('appointments.edit', [
             'appointment' => $appointment,
-            'treatments' => Treatment::orderBy('name')->pluck('name')->push($appointment->treatment)->unique(),
+            'treatments' => Treatment::where('is_active', true)->orWhere('name', $appointment->treatment)->inOrder()->get(),
         ]);
     }
 
@@ -99,12 +126,37 @@ class AppointmentController extends Controller
 
         $appointment->update([
             'starts_at' => $data['date'].' '.$data['time'],
-            'treatment' => $data['treatment'],
+            'treatment' => Treatment::pickedName($data),
             'reason' => $data['reason'] ?? null,
             'status' => $data['status'],
         ]);
 
         return redirect()->route('calendar', ['date' => $data['date']])->with('status', 'Appointment updated.');
+    }
+
+    public function destroy(Appointment $appointment): RedirectResponse
+    {
+        $appointment->delete();
+
+        return redirect()->route('calendar', ['date' => $appointment->starts_at->toDateString()])->with('status', 'Appointment deleted.');
+    }
+
+    /**
+     * @param  Collection<int, Appointment>  $appointments
+     * @return Collection<string, Collection<int, Appointment>>
+     */
+    private function byDay(Collection $appointments): Collection
+    {
+        return $appointments->groupBy(fn (Appointment $appointment): string => $appointment->starts_at->toDateString());
+    }
+
+    /**
+     * @param  Collection<int, Appointment>  $appointments
+     * @return Collection<string, int>
+     */
+    private function loadByDay(Collection $appointments): Collection
+    {
+        return $this->byDay($appointments->where('status', '!=', Appointment::CANCELLED))->map->count();
     }
 
     /**
@@ -114,8 +166,8 @@ class AppointmentController extends Controller
     {
         return [
             'time' => ['required', 'date_format:H:i'],
-            'treatment' => ['required', 'string', 'max:255'],
             'reason' => ['nullable', 'string', 'max:255'],
+            ...Treatment::pickerRules(),
         ];
     }
 }

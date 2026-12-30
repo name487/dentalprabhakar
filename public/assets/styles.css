@@ -1993,3 +1993,81 @@ a.appt,
         padding: 0;
     }
 }
+
+/* ---------- Visit steps, tags and pickers ---------- */
+.stack[hidden],
+.step-page[hidden] {
+    display: none !important;
+}
+
+a.step {
+    text-decoration: none;
+}
+
+.decision a {
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 18px;
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.decision a.on {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+
+a.res {
+    text-decoration: none;
+}
+
+.chip input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+}
+
+.chip:has(input:checked) {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+}
+
+.chip:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.check input {
+    width: auto;
+}
+
+button.tag {
+    border: 0;
+    cursor: pointer;
+}
+
+.inset {
+    background: var(--surface-2);
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.patients-table a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.li .d {
+    width: 84px;
+    flex: none;
+}

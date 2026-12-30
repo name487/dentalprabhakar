@@ -10,7 +10,7 @@
 <body>
 @auth
 <header class="top"><div class="wrap">
-  <div class="brand"><div><b>{{ config('clinic.name') }}</b><small>{{ config('clinic.doctor') }}</small></div></div>
+  <div class="brand"><x-logo /><div><b>{{ config('clinic.name') }}</b><small>{{ collect([config('clinic.doctor'), config('clinic.qualification')])->filter()->implode(' · ') }}</small></div></div>
   <nav class="tabs">
     @foreach (['dashboard' => 'Today', 'visits.create' => 'New visit', 'patients.index' => 'Patients', 'calendar' => 'Calendar', 'catalog.index' => 'Catalog'] as $route => $label)
       <a @class(['on' => $active === $route]) href="{{ route($route) }}">{{ $label }}</a>

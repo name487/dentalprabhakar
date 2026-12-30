@@ -15,23 +15,36 @@ use Illuminate\View\View;
 
 class VisitController extends Controller
 {
+    /**
+     * Choose a patient first, then show the visit steps for that patient.
+     */
     public function create(Request $request): View
     {
         $appointment = Appointment::where('status', Appointment::SCHEDULED)->find($request->integer('appointment'));
-        $treatments = Treatment::orderBy('name')->get();
-        $firstTreatment = $treatments->firstWhere('name', $appointment?->treatment)
-            ?? $treatments->firstWhere('name', 'Consultation');
+        $patient = Patient::with(['visits' => fn ($query) => $query->with('prescriptionItems')->orderByDesc('visited_on')->orderByDesc('id')])
+            ->find($appointment->patient_id ?? $request->integer('patient'));
+
+        if ($patient === null) {
+            $search = $request->string('q')->trim()->toString();
+
+            return view('visits.choose-patient', [
+                'search' => $search,
+                'patients' => Patient::when($search !== '', fn ($query) => $query->search($search))->orderBy('name')->limit(25)->get(),
+            ]);
+        }
+
+        $treatments = Treatment::where('is_active', true)->inOrder()->get();
+        $firstTreatment = $treatments->firstWhere('name', $appointment?->treatment) ?? $treatments->firstWhere('name', 'Consultation');
 
         return view('visits.create', [
-            'patients' => Patient::orderBy('name')->get(['id', 'name', 'allergies', 'conditions']),
+            'patient' => $patient,
             'treatments' => $treatments,
             'medicines' => Medicine::orderBy('name')->get(),
             'appointment' => $appointment,
-            'selectedPatientId' => $appointment->patient_id ?? $request->integer('patient'),
             'defaultItems' => [[
-                'description' => $firstTreatment->name ?? '',
+                'description' => $firstTreatment->name ?? 'Consultation',
                 'qty' => 1,
-                'rate' => $firstTreatment->price ?? 0,
+                'rate' => $firstTreatment === null ? config('clinic.consultation_fee') : ($firstTreatment->price ?? 0),
             ]],
         ]);
     }
@@ -39,16 +52,22 @@ class VisitController extends Controller
     public function store(VisitRequest $request): RedirectResponse
     {
         $data = $request->validated();
+        $vitals = array_filter($data['vitals'] ?? [], filled(...));
 
-        $visit = DB::transaction(function () use ($request, $data): Visit {
+        $visit = DB::transaction(function () use ($request, $data, $vitals): Visit {
             $visit = Visit::create([
                 'patient_id' => $data['patient_id'],
                 'user_id' => $request->user()->id,
                 'visited_on' => today(),
+                'visit_time' => now()->format('H:i'),
+                'vitals' => $vitals,
                 'complaint' => $data['complaint'] ?? null,
+                'findings' => $data['findings'] ?? null,
                 'teeth' => array_map(intval(...), array_values($data['teeth'] ?? [])),
                 'diagnosis' => $data['diagnosis'],
                 'treatment_done' => $data['treatment_done'] ?? null,
+                'plan' => $data['plan'] ?? null,
+                'instructions' => array_values($data['instructions'] ?? []),
                 'precautions' => $data['precautions'] ?? null,
                 'subtotal' => $request->subtotal(),
                 'discount' => $request->discount(),
@@ -62,6 +81,10 @@ class VisitController extends Controller
                 $visit->payments()->create(['amount' => $request->paid(), 'mode' => $data['mode'], 'paid_on' => today()]);
             }
 
+            if ($vitals !== []) {
+                $visit->patient->update(['vitals' => [...$visit->patient->vitals ?? [], ...$vitals]]);
+            }
+
             if (isset($data['appointment_id'])) {
                 Appointment::whereKey($data['appointment_id'])
                     ->where('patient_id', $data['patient_id'])
@@ -69,23 +92,15 @@ class VisitController extends Controller
                     ->update(['status' => Appointment::COMPLETED]);
             }
 
-            if (isset($data['follow_up_date'], $data['follow_up_time'])) {
-                Appointment::create([
-                    'patient_id' => $data['patient_id'],
-                    'starts_at' => $data['follow_up_date'].' '.$data['follow_up_time'],
-                    'treatment' => 'Follow-up',
-                ]);
-            }
-
             return $visit;
         });
 
-        return redirect()->route('patients.show', $visit->patient_id)->with('status', 'Visit saved.');
+        return redirect()->route('visits.follow-up', $visit)->with('status', 'Visit saved.');
     }
 
     public function prescription(Visit $visit): View
     {
-        return view('visits.prescription', ['visit' => $visit->load('patient', 'prescriptionItems')]);
+        return view('visits.prescription', ['visit' => $visit->load('patient', 'prescriptionItems', 'followUp')]);
     }
 
     public function bill(Visit $visit): View

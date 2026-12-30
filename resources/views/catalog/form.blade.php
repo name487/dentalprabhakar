@@ -6,12 +6,17 @@
   <h2>{{ $heading }}</h2>
   <x-field label="Name *" name="name" :value="$item->name" required />
   @if ($type === 'medicines')
-    <div class="fgrid"><x-field label="Dose" name="dose" :value="$item->dose" placeholder="1 tab" />
-      <x-field label="Frequency" name="frequency" :value="$item->frequency" placeholder="1-0-1" />
-      <x-field label="Duration" name="duration" :value="$item->duration" placeholder="3 days" /></div>
+    <div class="fgrid"><x-field label="Default dose" name="dose" :value="$item->dose" placeholder="1 tab" />
+      <x-field label="Frequency" name="frequency" :value="$item->frequency" list="frequencies" autocomplete="off" />
+      <x-field label="Duration" name="duration" :value="$item->duration" list="durations" autocomplete="off" />
+      <x-field label="Timing" name="timing" :value="$item->timing" list="timings" autocomplete="off" /></div>
+    <x-medicine-lists />
   @else
-    <x-field label="Price (₹) *" name="price" :value="$item->price" type="number" min="0" max="1000000" required />
+    <div class="fgrid"><x-field label="Default price (₹, optional)" name="price" :value="$item->price" type="number" min="0" max="1000000" />
+      <x-field label="Position in lists (optional)" name="sort_order" :value="$item->sort_order" type="number" min="0" max="9999" /></div>
+    <input type="hidden" name="is_active" value="0">
+    <label class="check"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $item->is_active))> Active: offered in booking and billing</label>
   @endif
-  <div class="row end"><a class="btn" href="{{ route('catalog.index') }}">Cancel</a><button class="btn primary">Save</button></div>
+  <div class="row end"><a class="btn" href="{{ route('catalog.index', $type) }}">Cancel</a><button class="btn primary">Save</button></div>
 </form>
 </x-layout>

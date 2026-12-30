@@ -22,25 +22,27 @@ class PatientController extends Controller
             'patients' => Patient::query()
                 ->when($search !== '', fn ($query) => $query->search($search))
                 ->orderBy('name')->orderBy('id')
-                ->paginate(25)->withQueryString(),
+                ->paginate(20)->withQueryString(),
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
-        return view('patients.form', ['patient' => new Patient]);
+        return view('patients.form', ['patient' => new Patient, 'startVisit' => $request->boolean('visit')]);
     }
 
     public function store(PatientRequest $request): RedirectResponse
     {
         $patient = Patient::create([...$request->validated(), 'age_recorded_on' => today()]);
 
-        return redirect()->route('patients.show', $patient)->with('status', 'Patient registered.');
+        $destination = $request->boolean('start_visit') ? route('visits.create', ['patient' => $patient->id]) : route('patients.show', $patient);
+
+        return redirect($destination)->with('status', "Patient {$patient->code} registered.");
     }
 
     public function show(Patient $patient): View
     {
-        $visits = $patient->visits()->with(['items', 'payments', 'prescriptionItems'])
+        $visits = $patient->visits()->with(['items', 'payments', 'prescriptionItems', 'followUp'])
             ->orderByDesc('visited_on')->orderByDesc('id')->get();
 
         return view('patients.show', [
@@ -53,7 +55,7 @@ class PatientController extends Controller
 
     public function edit(Patient $patient): View
     {
-        return view('patients.form', ['patient' => $patient]);
+        return view('patients.form', ['patient' => $patient, 'startVisit' => false]);
     }
 
     public function update(PatientRequest $request, Patient $patient): RedirectResponse

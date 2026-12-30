@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
-use App\Models\Patient;
-use App\Models\Payment;
 use App\Models\Visit;
 use Illuminate\View\View;
 
@@ -21,9 +19,9 @@ class DashboardController extends Controller
                 ->where('starts_at', '>=', today()->addDay())
                 ->where('starts_at', '<', today()->addDays(8))
                 ->orderBy('starts_at')->get(),
-            'visitsToday' => Visit::whereDate('visited_on', today())->count(),
-            'collectedToday' => (int) Payment::whereHas('visit', fn ($query) => $query->whereDate('visited_on', today()))->sum('amount'),
-            'patientCount' => Patient::count(),
+            'todaysVisits' => Visit::with(['patient', 'payments', 'followUp'])
+                ->whereDate('visited_on', today())
+                ->orderByDesc('visit_time')->orderByDesc('id')->get(),
         ]);
     }
 }

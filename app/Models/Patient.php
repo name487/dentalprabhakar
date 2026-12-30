@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'age', 'age_recorded_on', 'gender', 'mobile', 'address', 'conditions', 'allergies'])]
+#[Fillable(['name', 'age', 'age_recorded_on', 'gender', 'mobile', 'address', 'conditions', 'current_medicines', 'vitals', 'sensitivities', 'sensitivity_note', 'allergies', 'allergy_note'])]
 class Patient extends Model
 {
     /** @use HasFactory<PatientFactory> */
@@ -24,7 +24,14 @@ class Patient extends Model
      */
     protected function casts(): array
     {
-        return ['age' => 'integer', 'age_recorded_on' => 'date'];
+        return [
+            'age' => 'integer',
+            'age_recorded_on' => 'date',
+            'conditions' => 'array',
+            'vitals' => 'array',
+            'sensitivities' => 'array',
+            'allergies' => 'array',
+        ];
     }
 
     /** @return HasMany<Appointment, $this> */
@@ -60,6 +67,37 @@ class Patient extends Model
     {
         return Attribute::get(fn (): string => collect(explode(' ', $this->name))
             ->filter()->take(2)->map(fn (string $word): string => mb_strtoupper(mb_substr($word, 0, 1)))->implode(''));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function knownAllergies(): array
+    {
+        return array_values(array_filter(
+            [...array_diff($this->allergies ?? [], ['None known']), $this->allergy_note],
+        ));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function knownSensitivities(): array
+    {
+        return array_values(array_diff($this->sensitivities ?? [], ['None']));
+    }
+
+    /**
+     * @param  array<string, string|int|float|null>|null  $vitals
+     */
+    public static function describeVitals(?array $vitals): string
+    {
+        $formats = ['bp' => 'BP %s', 'pulse' => 'Pulse %s', 'temp' => '%s°F', 'sugar' => 'Sugar %s', 'weight' => '%s kg', 'height' => 'Height %s cm'];
+
+        return collect($formats)
+            ->filter(fn (string $format, string $key): bool => filled($vitals[$key] ?? null))
+            ->map(fn (string $format, string $key): string => sprintf($format, $vitals[$key]))
+            ->implode(' · ') ?: '—';
     }
 
     /**
