@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New visit · Dental Clinic Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top"><div class="wrap">
+      <div class="brand"><div><b>My Dental Clinic</b><small>Dr. Sample Dentist</small></div></div>
+      <nav class="tabs"><a class="" href="today.html">Today</a><a class="on" href="visit.html">New visit</a><a class="" href="patients.html">Patients</a><a class="" href="calendar.html">Calendar</a><a class="" href="catalog.html">Catalog</a></nav>
+      <a class="btn sm ghost" href="index.html">Sign out</a>
+    </div></header>
+<main class="wrap"><div class="stack">
+<h1>New visit</h1><section class="panel stack"><h2>Choose the patient</h2>
+    <label class="field"><span>Patient</span><select><option value="">Choose…</option>
+    <option value="p001" >Sample Patient One (PAT-P001)</option><option value="p002" selected>Sample Patient Two (PAT-P002)</option></select></label>
+    <div><a class="btn sm" href="register-patient.html">+ Register new patient</a></div></section>
+<section class="panel stack"><h2>Payment &amp; billing</h2><div class="tbl-wrap"><table><tr><th>Item</th><th>Qty</th><th>Rate</th><th></th></tr>
+    <tr><td><input list="treatments" value="Consultation"></td>
+      <td><input type="number" min="1" value="1"></td>
+      <td><input type="number" min="0" value="500"></td>
+      <td><button type="button" class="btn sm ghost danger">✕</button></td></tr></table></div>
+    <datalist id="treatments"><option value="Consultation"><option value="Scaling"><option value="Root Canal"><option value="Extraction"></datalist>
+    <div><button type="button" class="btn sm">Add item</button></div>
+    <div class="fgrid"><label class="field"><span>Discount (₹)</span><input type="number" min="0" value="0"></label>
+      <label class="field"><span>Paid now (blank = full, or none for Pay later)</span><input type="number" min="0" value=""></label>
+      <label class="field"><span>Mode</span><select><option selected>Cash</option><option >UPI</option><option >Card</option><option >Bank transfer</option><option >Pay later</option></select></label></div>
+    <div class="totals" id="totals"><div><span class="muted">Subtotal</span><span>₹500</span></div><div class="grand"><span>Total</span><span>₹500</span></div>
+    <div><span class="muted">Paid</span><span>₹500</span></div><div><span>Balance due</span><span>₹0</span></div></div></section>
+<section class="panel stack"><h2>Consultation</h2><label class="field"><span>Chief complaint</span><textarea></textarea></label>
+      <div class="teeth-wrap"><div class="teeth"><button type="button" class="tooth">18</button><button type="button" class="tooth">17</button><button type="button" class="tooth">16</button><button type="button" class="tooth">15</button><button type="button" class="tooth">14</button><button type="button" class="tooth">13</button><button type="button" class="tooth">12</button><button type="button" class="tooth">11</button><span class="gap"></span><button type="button" class="tooth">21</button><button type="button" class="tooth">22</button><button type="button" class="tooth">23</button><button type="button" class="tooth">24</button><button type="button" class="tooth">25</button><button type="button" class="tooth">26</button><button type="button" class="tooth">27</button><button type="button" class="tooth">28</button></div><div class="teeth"><button type="button" class="tooth">48</button><button type="button" class="tooth">47</button><button type="button" class="tooth">46</button><button type="button" class="tooth">45</button><button type="button" class="tooth">44</button><button type="button" class="tooth">43</button><button type="button" class="tooth">42</button><button type="button" class="tooth">41</button><span class="gap"></span><button type="button" class="tooth">31</button><button type="button" class="tooth">32</button><button type="button" class="tooth">33</button><button type="button" class="tooth">34</button><button type="button" class="tooth">35</button><button type="button" class="tooth">36</button><button type="button" class="tooth">37</button><button type="button" class="tooth">38</button></div><div class="jaw">FDI numbering</div></div>
+      <label class="field"><span>Diagnosis *</span><textarea></textarea></label><label class="field"><span>Treatment done today</span><textarea></textarea></label></section>
+<section class="panel stack"><h2>Prescription</h2>
+      <label class="field"><span>Add a medicine from the catalog</span><select id="addMed"><option value="">Choose…</option><option value="m1">Amoxicillin 500mg</option><option value="m2">Ibuprofen 400mg</option><option value="m3">Paracetamol 650mg</option></select></label>
+      <div class="tbl-wrap"><table><tr><th>Medicine</th><th>Dose</th><th>Frequency</th><th>Duration</th><th></th></tr>
+      </table></div>
+      <label class="field"><span>Precautions & instructions</span><textarea></textarea></label></section>
+<section class="panel stack"><h2>Review and save</h2>
+      <dl class="kv"><dt>Patient</dt><dd>Sample Patient Two</dd><dt>Diagnosis</dt><dd></dd>
+      <dt>Medicines</dt><dd>—</dd><dt>Bill</dt><dd>₹500 · paid ₹500 · due ₹0</dd></dl>
+      </section>
+<section class="panel stack"><h2>Follow-up needed?</h2>
+    <div class="fgrid"><label class="field"><span>Date</span><input type="date" id="fuDate" value="2027-01-06"></label>
+    <label class="field"><span>Time</span><input type="time" id="fuTime" value="10:30"></label></div>
+    </section>
+</div></main>
+</body>
+</html>
